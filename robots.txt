@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://jsoft0918.github.io/buildnplay-site/sitemap.xml
+Sitemap: https://buildnplay.jsoftcorp.com/sitemap.xml
