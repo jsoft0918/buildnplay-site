@@ -251,3 +251,29 @@ footer p { margin: .2rem 0 }
   .parents { padding: 1.8rem 1.1rem }
   .features { grid-template-columns: 1fr }
 }
+
+/* Music control (music.js), bottom right on the home pages */
+.music { position: fixed; z-index: 20; right: calc(14px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: 48px; height: 48px }
+.music-btn { position: relative; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #fff; color: var(--dim); box-shadow: 0 4px 0 #e3d6ee, 0 8px 20px #3d335233; cursor: pointer; -webkit-tap-highlight-color: transparent }
+.music-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round }
+.music-btn:focus-visible { outline: 4px solid var(--sky); outline-offset: 2px }
+.music .cross, .music[data-state="on"] .cross, .music[data-state="wait"] .cross { display: none }
+.music[data-state="off"] .cross { display: inline }
+.music[data-state="off"] .waves { display: none }
+.music[data-state="on"] .music-btn { background: var(--rose); color: #fff; box-shadow: 0 4px 0 #cf3d60, 0 8px 20px #3d335233 }
+/* Waiting for a first tap: faint waves and a breathing ring */
+.music[data-state="wait"] .music-btn { color: var(--rose) }
+.music[data-state="wait"] .waves { opacity: .35 }
+.music[data-state="wait"] .music-btn::after { content: ""; position: absolute; inset: -7px; border: 3px dashed var(--pink); border-radius: 50%; animation: music-wait 1.2s ease-in-out infinite alternate }
+@keyframes music-wait { from { opacity: .35; transform: scale(.94) } to { opacity: 1; transform: scale(1.04) } }
+.music-panel { position: absolute; right: 100%; top: 0; height: 48px; padding: 0 10px 0 0; display: flex; align-items: center; visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s }
+.music.open .music-panel { visibility: visible; opacity: 1 }
+.music-panel input { -webkit-appearance: none; appearance: none; width: 148px; height: 44px; margin: 0; padding: 0 12px; border-radius: 999px; background: #fff; box-shadow: 0 8px 20px #3d335233; cursor: pointer; touch-action: none }
+.music-panel input:focus-visible { outline: 4px solid var(--sky); outline-offset: 2px }
+.music-panel input::-webkit-slider-runnable-track { height: 10px; border-radius: 999px; background: linear-gradient(90deg, var(--rose) var(--fill), #efe6f4 var(--fill)) }
+.music-panel input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -7px; border: 4px solid var(--rose); border-radius: 50%; background: #fff }
+.music-panel input::-moz-range-track { height: 10px; border-radius: 999px; background: #efe6f4 }
+.music-panel input::-moz-range-progress { height: 10px; border-radius: 999px; background: var(--rose) }
+.music-panel input::-moz-range-thumb { width: 16px; height: 16px; border: 4px solid var(--rose); border-radius: 50%; background: #fff }
+body.has-music footer { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)) }
+@media (prefers-reduced-motion: reduce) { .music[data-state="wait"] .music-btn::after { animation: none } .music-panel { transition: none } }
