@@ -102,7 +102,7 @@
 
   // Called inside gestures: iOS only lets resume() through there.
   function start() {
-    if (silent() || document.hidden) return;
+    if (silent() || document.hidden || trailerOn()) return;
     setup();
     if (context.state !== 'running') context.resume().then(show, function () {});
     load();
@@ -211,9 +211,20 @@
     setTimeout(place, 600);
   });
 
+  // The trailer has its own music: stay quiet while it plays.
+  var trailer = document.querySelector('.trailer');
+  function trailerOn() { return !!trailer && !trailer.paused && !trailer.ended; }
+  if (trailer) ['play', 'pause', 'ended'].forEach(function (type) {
+    trailer.addEventListener(type, function () {
+      if (!context) return;
+      if (trailerOn()) context.suspend().catch(function () {});
+      else if (!silent() && !document.hidden) context.resume().catch(function () {});
+    });
+  });
+
   document.addEventListener('visibilitychange', function () {
     if (!context) return;
-    if (document.hidden) context.suspend().catch(function () {});
+    if (document.hidden || trailerOn()) context.suspend().catch(function () {});
     else if (!silent()) context.resume().catch(function () {});
   });
 
