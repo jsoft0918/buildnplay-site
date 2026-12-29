@@ -112,6 +112,13 @@ function fail() {
   notice(t.fail);
 }
 
+// A stalled download has to end in the retry notice.
+function inTime(promise) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 20000); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 async function getModel(id) {
   if (buffers[id]) return buffers[id];
   const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 20000);
@@ -138,7 +145,7 @@ async function choose(i) {
   loadSound('jingle', 'complete_jingle.mp3');
   try {
     // A failed module import is remembered by the browser, so a retry asks under a new address.
-    T ??= await import('./lib/three.min.js' + (retries ? '?retry=' + retries : ''));
+    T ??= await inTime(import('./lib/three.min.js' + (retries ? '?retry=' + retries : '')));
     const data = await getModel(id);
     const gltf = await new T.GLTFLoader().parseAsync(data, '');
     if (token !== loadToken) return;
@@ -225,7 +232,7 @@ async function loadSound(name, file) {
 
 // Asked for inside taps; a refusal only means silence.
 function unlock() {
-  if (audio && !muted && audio.state !== 'running') audio.resume().catch(() => {});
+  if (audio && !muted) audio.resume().catch(() => {});
 }
 
 // Only a running context plays, so nothing is queued up to sound later.
