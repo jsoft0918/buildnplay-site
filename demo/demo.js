@@ -4,10 +4,10 @@
 // Rules, timings and confetti follow the app: any order, same-shaped parts fit each other's places, spin and hop on completion.
 
 const TEXT = {
-  en: { title: 'Build Anything', snowman: 'Snowman', bus: 'Bus', doghouse: 'Doghouse', replay: 'Play again', next: 'Next toy', done: 'You did it!', back: 'Choose a toy', mute: 'Mute', unmute: 'Unmute', fail: "This demo can't run on this device." },
-  ko: { title: '무엇이든 조립해봐요', snowman: '눈사람', bus: '버스', doghouse: '강아지 집', replay: '다시 하기', next: '다음 장난감', done: '완성!', back: '장난감 고르기', mute: '소리 끄기', unmute: '소리 켜기', fail: '이 기기에서는 놀아볼 수 없어요.' },
-  ja: { title: 'なんでも くみたてよう', snowman: 'ゆきだるま', bus: 'バス', doghouse: 'いぬごや', replay: 'もういちど', next: 'つぎの おもちゃ', done: 'できた！', back: 'おもちゃを えらぶ', mute: 'おとを けす', unmute: 'おとを だす', fail: 'この たんまつでは あそべません。' },
-  zh: { title: '什么都能拼', snowman: '雪人', bus: '公交车', doghouse: '狗屋', replay: '再玩一次', next: '下一个玩具', done: '完成啦！', back: '选择玩具', mute: '关闭声音', unmute: '打开声音', fail: '此设备无法运行演示。' },
+  en: { title: 'Build Anything', snowman: 'Snowman', bus: 'Bus', doghouse: 'Doghouse', replay: 'Play again', next: 'Next toy', done: 'You did it!', back: 'Choose a toy', mute: 'Mute', unmute: 'Unmute', fail: "This demo can't run on this device.", loadFail: "Couldn't load.", retry: 'Try again' },
+  ko: { title: '무엇이든 조립해봐요', snowman: '눈사람', bus: '버스', doghouse: '강아지 집', replay: '다시 하기', next: '다음 장난감', done: '완성!', back: '장난감 고르기', mute: '소리 끄기', unmute: '소리 켜기', fail: '이 기기에서는 놀아볼 수 없어요.', loadFail: '불러오지 못했어요.', retry: '다시 시도' },
+  ja: { title: 'なんでも くみたてよう', snowman: 'ゆきだるま', bus: 'バス', doghouse: 'いぬごや', replay: 'もういちど', next: 'つぎの おもちゃ', done: 'できた！', back: 'おもちゃを えらぶ', mute: 'おとを けす', unmute: 'おとを だす', fail: 'この たんまつでは あそべません。', loadFail: 'よみこめませんでした。', retry: 'もういちど ためす' },
+  zh: { title: '什么都能拼', snowman: '雪人', bus: '公交车', doghouse: '狗屋', replay: '再玩一次', next: '下一个玩具', done: '完成啦！', back: '选择玩具', mute: '关闭声音', unmute: '打开声音', fail: '此设备无法运行演示。', loadFail: '加载失败。', retry: '重试' },
 };
 
 // Parts that start attached (`fixed`) and the loose pieces, from the app's difficulty groups:
@@ -37,11 +37,13 @@ const t = TEXT[lang];
 const $ = (id) => document.getElementById(id);
 const root = $('demo'), trayEl = $('tray'), glCanvas = $('gl'), fx = $('fx'), ctx = fx.getContext('2d');
 const choice = $('choice'), cardsEl = $('cards'), muteBtn = $('mute'), backBtn = $('back'), finishEl = $('finish'), wordEl = $('word'), replayBtn = $('replay'), nextBtn = $('next');
+const fallbackEl = $('fallback'), retryBtn = $('retry');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const asset = (name) => new URL('assets/' + name, import.meta.url).href;
 
 document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
 document.title = t.title;
+retryBtn.textContent = t.retry;
 replayBtn.querySelector('span').textContent = t.replay;
 replayBtn.setAttribute('aria-label', t.replay);
 nextBtn.querySelector('span').textContent = t.next;
@@ -61,7 +63,8 @@ let W = 0, H = 0, dpr = 1, camDist = 1, layout = null;
 let phase = 'choice', yaw = VIEW_YAW, pitch = VIEW_PITCH;
 let drag = null, rotate = null, celebration = null, confetti = [], bursts = [], confettiTime = 0, waves = [];
 let idle = 0, hinted = null, dirty = true, visible = true, raf = 0, last = 0;
-let audio = null, sounds = {}, muted = false;
+let audio = null, sounds = {}, loading = {}, muted = false, lost = false, retries = 0;
+const playing = new Set();
 
 // ---------- choice ----------
 
@@ -91,41 +94,64 @@ function hasWebGL2() {
 }
 if (!hasWebGL2()) fail();
 
-function fail() {
-  phase = 'failed';
-  drag = rotate = celebration = null;
-  glCanvas.hidden = muteBtn.hidden = backBtn.hidden = finishEl.hidden = true;
-  trayEl.textContent = '';
-  ctx.clearRect(0, 0, fx.width, fx.height);
-  choice.hidden = false;
-  for (const card of cards) { card.disabled = true; card.removeAttribute('aria-busy'); }
-  $('fallback').textContent = t.fail;
-  $('fallback').hidden = false;
+function notice(text, retry) {
+  fallbackEl.textContent = text || '';
+  fallbackEl.hidden = !text;
+  retryBtn.hidden = !retry;
+  retryBtn.onclick = retry || null;
 }
 
-async function choose(i) {
-  if (phase === 'failed' || phase === 'loading') return;
-  phase = 'loading';
-  const token = ++loadToken;
-  toy = i;
-  cards[i].setAttribute('aria-busy', 'true');
-  // The audio context has to be created inside a tap.
-  try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); if (!muted) audio.resume(); } catch { audio = null; }
+function enableCards(on) {
+  for (const card of cards) { card.disabled = !on; card.removeAttribute('aria-busy'); }
+}
+
+// No WebGL at all.
+function fail() {
+  phase = 'failed';
+  enableCards(false);
+  notice(t.fail);
+}
+
+async function getModel(id) {
+  if (buffers[id]) return buffers[id];
+  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 20000);
   try {
-    T ??= await import('./lib/three.min.js');
-    const id = TOYS[i].id;
-    const [data] = await Promise.all([
-      buffers[id] ?? fetch(asset(id + '.glb')).then((r) => { if (!r.ok) throw new Error('model ' + r.status); return r.arrayBuffer(); }),
-      loadSound('pop', 'part_snap_pop.mp3'),
-      loadSound('jingle', 'complete_jingle.mp3'),
-    ]);
-    buffers[id] = data;
+    const response = await fetch(asset(id + '.glb'), { signal: abort.signal });
+    if (!response.ok) throw new Error('model ' + response.status);
+    return await response.arrayBuffer();
+  } finally { clearTimeout(timer); }
+}
+
+// Another card can be tapped while one is loading; the latest tap wins.
+async function choose(i) {
+  if (phase === 'failed' || lost || (phase === 'loading' && i === toy)) return;
+  phase = 'loading';
+  const token = ++loadToken, id = TOYS[i].id;
+  toy = i;
+  enableCards(true);
+  notice();
+  cards[i].setAttribute('aria-busy', 'true');
+  // The audio context has to be created inside a tap. Sounds load on their own and never hold up play.
+  try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); } catch { audio = null; }
+  unlock();
+  loadSound('pop', 'part_snap_pop.mp3');
+  loadSound('jingle', 'complete_jingle.mp3');
+  try {
+    // A failed module import is remembered by the browser, so a retry asks under a new address.
+    T ??= await import('./lib/three.min.js' + (retries ? '?retry=' + retries : ''));
+    const data = await getModel(id);
     const gltf = await new T.GLTFLoader().parseAsync(data, '');
     if (token !== loadToken) return;
     build(gltf.scene, TOYS[i]);
+    buffers[id] = data;
   } catch (error) {
+    if (token !== loadToken) return;
     console.warn(error);
-    fail();
+    retries++;
+    unload();
+    phase = 'choice';
+    cards[i].removeAttribute('aria-busy');
+    notice(t.loadFail, () => choose(i));
     return;
   }
   cards[i].removeAttribute('aria-busy');
@@ -141,7 +167,7 @@ function begin() {
   phase = 'play';
   yaw = VIEW_YAW;
   pitch = VIEW_PITCH;
-  finishEl.hidden = true;
+  setFinished(false);
   celebration = null;
   confetti = [];
   bursts = [];
@@ -153,9 +179,13 @@ function begin() {
 
 function showChoice() {
   cancelDrag();
+  stopSounds();
   loadToken++;
   phase = 'choice';
-  finishEl.hidden = glCanvas.hidden = backBtn.hidden = muteBtn.hidden = true;
+  setFinished(false);
+  glCanvas.hidden = backBtn.hidden = muteBtn.hidden = true;
+  enableCards(!lost);
+  notice();
   celebration = null;
   confetti = [];
   bursts = [];
@@ -177,29 +207,49 @@ nextBtn.addEventListener('click', () => {
   choose(following);
 });
 
-async function loadSound(name, file) {
-  if (!audio || sounds[name]) return;
-  try {
-    const data = await (await fetch(asset(file))).arrayBuffer();
-    sounds[name] = await audio.decodeAudioData(data);
-  } catch (error) { console.warn(error); }
+function setFinished(on) {
+  finishEl.hidden = !on;
+  root.classList.toggle('finished', on);
 }
 
+async function loadSound(name, file) {
+  if (!audio || sounds[name] || loading[name]) return;
+  loading[name] = true;
+  try {
+    const response = await fetch(asset(file));
+    if (!response.ok) throw new Error('sound ' + response.status);
+    sounds[name] = await audio.decodeAudioData(await response.arrayBuffer());
+  } catch (error) { console.warn(error); }
+  loading[name] = false;
+}
+
+// Asked for inside taps; a refusal only means silence.
+function unlock() {
+  if (audio && !muted && audio.state !== 'running') audio.resume().catch(() => {});
+}
+
+// Only a running context plays, so nothing is queued up to sound later.
 function play(name, volume) {
-  if (!audio || muted || !sounds[name]) return;
-  if (audio.state === 'suspended') audio.resume();
+  if (!audio || muted || !sounds[name] || audio.state !== 'running') return;
   const source = audio.createBufferSource(), gain = audio.createGain();
   source.buffer = sounds[name];
   gain.gain.value = volume;
   source.connect(gain).connect(audio.destination);
+  source.onended = () => { playing.delete(source); source.disconnect(); gain.disconnect(); };
+  playing.add(source);
   source.start();
+}
+
+function stopSounds() {
+  for (const source of playing) { source.stop(); source.disconnect(); }
+  playing.clear();
 }
 
 muteBtn.addEventListener('click', () => {
   muted = !muted;
   muteBtn.setAttribute('aria-pressed', String(muted));
   muteBtn.setAttribute('aria-label', muted ? t.unmute : t.mute);
-  if (muted) audio?.suspend(); else audio?.resume();
+  if (muted) audio?.suspend().catch(() => {}); else unlock();
 });
 
 // ---------- scene ----------
@@ -208,7 +258,17 @@ function initScene() {
   if (renderer) return;
   renderer = new T.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true });
   renderer.outputColorSpace = T.SRGBColorSpace;
-  glCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(); });
+  // Lost graphics context: drop whatever was loading or on screen, and come back to the choice when it is restored.
+  glCanvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    lost = true;
+    showChoice();
+    notice(t.loadFail, () => location.reload());
+  });
+  glCanvas.addEventListener('webglcontextrestored', () => {
+    lost = false;
+    showChoice();
+  });
   scene = new T.Scene();
   camera = new T.PerspectiveCamera(FOV, 1, 1, 10);
   scene.add(new T.HemisphereLight(0xffffff, 0xb9bdd0, 2.4));
@@ -224,8 +284,9 @@ function unload() {
   for (const node of model) node.traverse((o) => { if (o.isMesh) { geometries.add(o.geometry); materials.add(o.material); } });
   for (const g of geometries) g.dispose();
   for (const m of materials) m.dispose();
-  scene.remove(pivot);
-  for (const p of parts) scene.remove(p.holder);
+  for (const p of parts) p.holder.removeFromParent();
+  pivot.removeFromParent();
+  pivot = content = fit = hinted = null;
   parts = [];
   byId = {};
   model = null;
@@ -365,9 +426,15 @@ function resize() {
   camera.position.set(0, 0, camDist);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld(true);
-  // Positions change under a running drag or animation, so finish them first.
+  // Positions change under a running drag or animation: drop the drag and finish the moves at their new places.
   cancelDrag();
   computeLayout();
+  placeToy();
+  for (const p of [...parts]) {
+    if (!p.anim) continue;
+    p.anim.t = p.anim.time;
+    movePart(p, 0);
+  }
 }
 
 function computeLayout() {
@@ -477,6 +544,7 @@ root.addEventListener('contextmenu', (e) => e.preventDefault());
 
 glCanvas.addEventListener('pointerdown', (e) => {
   if (!layout || drag || rotate || phase === 'reset' || e.button > 0) return;
+  unlock();
   const pt = localPoint(e), part = phase === 'play' ? slotAt(pt) : null;
   clearHint();
   if (part) {
@@ -489,7 +557,8 @@ glCanvas.addEventListener('pointerdown', (e) => {
     rotate = { id: e.pointerId, pt };
     if (celebration) celebration.stop = true;
   }
-  try { glCanvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+  // Without capture the release could be missed, so the gesture is dropped.
+  try { glCanvas.setPointerCapture(e.pointerId); } catch { cancelDrag(); return; }
   e.preventDefault();
   wake();
 });
@@ -525,8 +594,18 @@ glCanvas.addEventListener('pointercancel', (e) => {
   if (drag && e.pointerId === drag.id) cancelDrag();
 });
 
+glCanvas.addEventListener('lostpointercapture', (e) => {
+  if (e.pointerId === drag?.id || e.pointerId === rotate?.id) cancelDrag();
+});
+
+function release(id) {
+  if (id !== undefined && glCanvas.hasPointerCapture(id)) glCanvas.releasePointerCapture(id);
+}
+
 function cancelDrag() {
+  const held = drag?.id ?? rotate?.id;
   rotate = null;
+  release(held);
   if (!drag) return;
   const { part } = drag;
   drag = null;
@@ -631,7 +710,7 @@ function finish() {
   nextBtn.querySelector('img').src = asset(following.id + '.webp');
   nextBtn.setAttribute('aria-label', `${t.next}: ${t[following.id]}`);
   storeButton();
-  finishEl.hidden = false;
+  setFinished(true);
 }
 
 // The disabled hook described at STORE: adds nothing while the URLs are empty.
@@ -730,7 +809,9 @@ function moveConfetti(dt) {
 replayBtn.addEventListener('click', () => {
   if (phase !== 'done') return;
   phase = 'reset';
-  finishEl.hidden = true;
+  stopSounds();
+  unlock();
+  setFinished(false);
   celebration = null;
   confetti = [];
   bursts = [];
@@ -889,6 +970,9 @@ new IntersectionObserver(([entry]) => {
   if (visible) wake(); else cancelDrag();
 }).observe(root);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { cancelDrag(); audio?.suspend(); }
-  else { if (!muted) audio?.resume(); wake(); }
+  if (document.hidden) { cancelDrag(); audio?.suspend().catch(() => {}); }
+  else { unlock(); wake(); }
 });
+
+// The page started properly: take the static fallback away.
+$('static').remove();

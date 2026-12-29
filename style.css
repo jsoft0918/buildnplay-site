@@ -186,7 +186,7 @@ h2 span { color: var(--rose) }
 .toy-list span { display: block; font-weight: 700; font-size: .84rem; line-height: 1.35; margin-top: .2rem; overflow-wrap: anywhere }
 .set-head h4:lang(ja) { word-break: keep-all }
 .toy-list:lang(ja) span { word-break: keep-all; font-size: .8rem }
-.toy-list:has(> li:nth-child(6):last-child) { --cols: 3; max-width: 25rem }
+.toy-list.n6 { --cols: 3; max-width: 25rem }
 .wide.n10 .toy-list { --cols: 5; max-width: 46rem }
 .wide.n7 .toy-list { --cols: 7; max-width: 62rem }
 .gallery-note { text-align: center; color: var(--dim); font-size: .92rem; margin: 1.2rem 0 0 }
