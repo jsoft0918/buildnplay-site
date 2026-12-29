@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Build Anything</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --ink: #3d3352; --rose: #f0607f; --berry: #d98aa0; --slate: #7d8a99;
+  --round: ui-rounded, "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Apple SD Gothic Neo", "Malgun Gothic", "Hiragino Sans", "Yu Gothic", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+}
+* { box-sizing: border-box }
+html, body { margin: 0; height: 100%; overflow: hidden }
+body { font-family: var(--round); color: var(--ink); background: transparent; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+#demo {
+  position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 22px;
+  background: radial-gradient(circle at 12% 8%, #ffe1ec 0, transparent 38%), radial-gradient(circle at 90% 14%, #dcefff 0, transparent 40%), linear-gradient(#e6dcef, #ddd0ea);
+}
+[hidden] { display: none !important }
+#tray { transition: opacity .3s }
+#demo.finished #tray { opacity: 0 }
+#tray > div { position: absolute; border-radius: 18px }
+#tray .panel { background: #f3e6d0; box-shadow: 0 5px 0 #c9b9a0, 0 10px 22px #3d33521a }
+#tray .slot { background: #e8dac4; border: 3px dashed #b9ad9c }
+#tray .slot.full { background: #faf5ea; border: 2px solid #e0d2b8; box-shadow: 0 3px 0 #d3c3a8 }
+#tray .slot.hint { border-color: #f0c84e; animation: hint .8s ease-in-out infinite alternate }
+@keyframes hint { to { transform: scale(1.07); background: #fff3c4 } }
+canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100% }
+#gl { cursor: default }
+#fx { pointer-events: none }
+button { font: inherit; font-weight: 800; color: var(--ink); border: 0; cursor: pointer }
+button:focus-visible { outline: 4px solid #7cc4ff; outline-offset: 2px }
+#choice { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px }
+#cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: 100%; max-width: 840px }
+.card { width: min(44%, 176px); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 8px 6px; border-radius: 22px; background: #faf5ea; box-shadow: 0 6px 0 #c9b9a0, 0 10px 22px #3d33521f; font-size: 1.15rem }
+.card:active { transform: translateY(3px); box-shadow: 0 3px 0 #c9b9a0 }
+.card:disabled { cursor: default }
+.card img { display: block; width: 100%; height: auto; max-height: 30vh; object-fit: contain }
+.card[aria-busy="true"] img { animation: bob .8s ease-in-out infinite alternate }
+@keyframes bob { to { transform: translateY(-6px) scale(1.05) } }
+@media (min-width: 600px) { #cards { gap: 20px } .card { width: min(30%, 260px); font-size: 1.35rem } .card img { max-height: 55vh } }
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; border-radius: 999px; background: #cf3d60; color: #fff; box-shadow: 0 6px 0 #a32c4b, 0 10px 22px #3d33522e; flex: none; white-space: nowrap; min-height: 54px; text-decoration: none; font-weight: 800 }
+.pill:active { transform: translateY(3px); box-shadow: 0 3px 0 #a32c4b }
+.pill svg { width: 1.2em; height: 1.2em; fill: currentColor; flex: none }
+.pill img { width: 42px; height: 42px; border-radius: 50%; background: #faf5ea }
+#fallback { margin: 0; font-weight: 800; font-size: 1.05rem; text-align: center }
+.round { position: absolute; top: 10px; width: 46px; height: 46px; border-radius: 50%; background: #faf5ea; box-shadow: 0 4px 0 #c9b9a0; display: grid; place-items: center; padding: 0 }
+.round svg { width: 24px; height: 24px; fill: none; stroke: #7d8a99; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+#mute { right: 10px }
+#back { left: 10px }
+#mute { position: absolute; top: 10px; right: 10px; width: 46px; height: 46px; border-radius: 50%; background: #faf5ea; box-shadow: 0 4px 0 #c9b9a0; display: grid; place-items: center; padding: 0 }
+#mute .off, #mute[aria-pressed="true"] .on { display: none }
+#mute[aria-pressed="true"] .off { display: inline }
+#finish { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; pointer-events: none }
+#word { font-size: clamp(2.4rem, 12vw, 4.6rem); line-height: 1.1; font-weight: 900; color: var(--berry); -webkit-text-stroke: 9px #fff; paint-order: stroke fill; filter: drop-shadow(0 4px 0 var(--slate)); white-space: nowrap; animation: pop .35s .25s both cubic-bezier(.3,1.6,.5,1) }
+#buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; pointer-events: auto; animation: reveal .3s 1.2s both }
+#buttons .pill { font-size: 1.1rem; padding: .35rem 1.1rem }
+@keyframes pop { from { opacity: 0; transform: scale(.3) } }
+/* Hidden, not only transparent, until they appear: no taps or focus on buttons that cannot be seen. */
+@keyframes reveal { from { opacity: 0; transform: scale(.3); visibility: hidden } }
+/* Stays only if demo.js never starts. The picture shows at once; the line waits, so a slow load is not called a failure. */
+#static { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; font-weight: 800 }
+#static img { width: min(60%, 240px); height: auto }
+#static p { margin: 0; animation: appear 0s 6s both }
+@keyframes appear { from { visibility: hidden } }
+#retry { font: inherit; font-weight: 800; font-size: 1.05rem; padding: .35rem 1.4rem }
+@media (prefers-reduced-motion: reduce) {
+  #word, #buttons, .card img, #tray .slot.hint { animation: none !important }
+}
+</style>
+</head>
+<body>
+<div id="demo">
+  <div id="tray" aria-hidden="true"></div>
+  <canvas id="gl" hidden></canvas>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="choice">
+    <div id="cards"></div>
+    <p id="fallback" role="status" hidden></p>
+    <button id="retry" class="pill" type="button" hidden></button>
+  </div>
+  <div id="static">
+    <img src="assets/snowman.webp" width="300" height="300" alt="">
+    <p>The demo couldn't load.</p>
+  </div>
+  <script>
+    (function (text) {
+      var lang = (/[?&]lang=(ko|ja|zh)/.exec(location.search) || [])[1];
+      if (!lang) return;
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+      document.querySelector('#static p').textContent = text[lang];
+    })({ ko: '데모를 불러오지 못했어요.', ja: 'デモを よみこめませんでした。', zh: '演示加载失败。' });
+  </script>
+  <button id="back" class="round" type="button" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>
+  </button>
+  <button id="mute" class="round" type="button" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg>
+  </button>
+  <div id="finish" hidden>
+    <div id="word" role="status"></div>
+    <div id="buttons">
+      <button id="replay" class="pill" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.4 5H2.9L6.5 4.6 10 9H7.1A5.5 5.5 0 1 0 12 6.5z"/></svg><span></span></button>
+      <button id="next" class="pill" type="button"><img alt="" width="42" height="42"><span></span></button>
+    </div>
+  </div>
+</div>
+<script type="module" src="demo.js" onerror="document.querySelector('#static p').style.animation='none'"></script>
+</body>
+</html>
