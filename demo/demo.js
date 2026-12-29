@@ -108,6 +108,7 @@ function enableCards(on) {
 // No WebGL at all.
 function fail() {
   phase = 'failed';
+  tell({ state: 'choice' });
   enableCards(false);
   notice(t.fail);
 }
@@ -138,6 +139,7 @@ async function choose(i) {
   enableCards(true);
   notice();
   cards[i].setAttribute('aria-busy', 'true');
+  tell({ state: 'play' });
   // The audio context has to be created inside a tap. Sounds load on their own and never hold up play.
   try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); } catch { audio = null; }
   unlock();
@@ -157,6 +159,7 @@ async function choose(i) {
     retries++;
     unload();
     phase = 'choice';
+    tell({ state: 'choice' });
     cards[i].removeAttribute('aria-busy');
     notice(t.loadFail, () => choose(i));
     return;
@@ -214,7 +217,13 @@ nextBtn.addEventListener('click', () => {
   choose(following);
 });
 
+// The home page turns its background music down while a toy is played.
+function tell(message) {
+  if (window.parent !== window) window.parent.postMessage({ demo: message }, location.origin);
+}
+
 function setFinished(on) {
+  tell({ state: phase === 'choice' ? 'choice' : on ? 'done' : 'play' });
   finishEl.hidden = !on;
   root.classList.toggle('finished', on);
 }
@@ -245,6 +254,7 @@ function play(name, volume) {
   source.onended = () => { playing.delete(source); source.disconnect(); gain.disconnect(); };
   playing.add(source);
   source.start();
+  if (name === 'jingle') tell({ jingle: sounds[name].duration });
 }
 
 function stopSounds() {
