@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<script>
+// Installed Android apps open this address themselves (/.well-known/assetlinks.json),
+// so an Android browser that gets here goes to the store.
+if (/Android/i.test(navigator.userAgent)) location.replace('https://play.google.com/store/apps/details?id=com.jsoftcorp.buildnplay');
+</script>
+<title>Build Anything: Toy Puzzle</title>
+<meta name="theme-color" content="#fff8fb">
+<link rel="icon" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css?v=7">
+</head>
+<body>
+<main>
+<section>
+  <div class="cta">
+    <img src="../icon.png" alt="" width="96" height="96">
+    <h1 id="name"><span style="display:inline-block">Build Anything:</span> <span style="display:inline-block">Toy Puzzle</span></h1>
+    <p id="line">Drag, snap, build.</p>
+    <a class="store" href="https://play.google.com/store/apps/details?id=com.jsoftcorp.buildnplay" style="text-decoration:none"><span class="ico" aria-hidden="true">▶</span><span><b>Google Play</b></span></a>
+    <p style="margin:1.2rem 0 0"><a id="site" href="../en/">Website</a></p>
+  </div>
+</section>
+</main>
+<script>
+// English is the markup above; the browser's first language picks another one.
+(function () {
+  var text = {
+    ko: ['ko', '무엇이든 조립해봐요', '끌어다 맞추는 장난감 조립', '웹사이트', '../'],
+    ja: ['ja', 'なんでも くみたてよう', '点線のわくに ぴたっ', 'ウェブサイト', '../ja/'],
+    zh: ['zh-Hans', '什么都能拼', '拖一拖，拼起来', '官方网站', '../zh/']
+  };
+  var code = String((navigator.languages && navigator.languages[0]) || navigator.language || '').slice(0, 2).toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(text, code)) return;
+  var t = text[code];
+  document.documentElement.lang = t[0];
+  document.title = t[1];
+  // Wrap between words only, never inside one.
+  var name = document.getElementById('name');
+  name.textContent = '';
+  t[1].split(' ').forEach(function (word, i) {
+    var span = document.createElement('span');
+    span.style.display = 'inline-block';
+    span.textContent = word;
+    if (i) name.appendChild(document.createTextNode(' '));
+    name.appendChild(span);
+  });
+  document.getElementById('line').textContent = t[2];
+  var site = document.getElementById('site');
+  site.textContent = t[3];
+  site.setAttribute('href', t[4]);
+})();
+</script>
+</body>
+</html>
