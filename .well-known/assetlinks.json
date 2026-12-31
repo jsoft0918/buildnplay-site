@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.jsoftcorp.buildnplay",
+      "sha256_cert_fingerprints": [
+        "25:54:E4:24:ED:8A:A0:9C:EE:2A:25:38:A2:33:8B:CF:EA:02:45:CD:CD:AF:F9:48:E8:AA:6B:1F:21:7E:00:27"
+      ]
+    }
+  }
+]
